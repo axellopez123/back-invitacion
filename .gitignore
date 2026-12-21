@@ -17,14 +17,9 @@ ENV/
 *.sqlite3
 *.db
 
-# Storage / Uploads (preserve folder structure with .gitkeep)
-storage/uploads/*
-!storage/uploads/receipts/
-storage/uploads/receipts/*
-!storage/uploads/receipts/.gitkeep
-!storage/uploads/statements/
-storage/uploads/statements/*
-!storage/uploads/statements/.gitkeep
+# Uploaded media files
+storage/media/*
+!storage/media/.gitkeep
 
 # IDEs
 .vscode/
@@ -36,4 +31,3 @@ storage/uploads/statements/*
 .pytest_cache/
 .coverage
 htmlcov/
-

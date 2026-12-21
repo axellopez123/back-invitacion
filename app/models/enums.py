@@ -2,18 +2,19 @@ from enum import Enum
 
 
 class UserRole(str, Enum):
-    PRIMARY = "primary"
-    PARTNER = "partner"
-    MEMBER = "member"
+    ADMIN = "admin"
+    ORGANIZER = "organizer"
 
 
-class CardType(str, Enum):
-    CREDIT = "credit"
-    DEBIT = "debit"
+class RsvpStatus(str, Enum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    PARTIAL = "partial"
+    DECLINED = "declined"
 
 
-class TransactionType(str, Enum):
-    EXPENSE = "expense"
-    PAYMENT = "payment"
-    ADJUSTMENT = "adjustment"
-
+class FamilySide(str, Enum):
+    BRIDE = "novia"
+    GROOM = "novio"
+    BOTH = "ambos"
+    FRIENDS = "amigos"

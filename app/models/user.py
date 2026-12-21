@@ -1,12 +1,9 @@
-from typing import TYPE_CHECKING, List, Optional
+from typing import Optional
 from sqlalchemy import Boolean, Enum, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
+
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.enums import UserRole
-
-if TYPE_CHECKING:
-    from app.models.card import Card
-    from app.models.transaction import Transaction
 
 
 class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -16,24 +13,17 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(100), nullable=False)
     role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole, name="user_role_enum", native_enum=False),
-        default=UserRole.MEMBER,
+        Enum(
+            UserRole,
+            name="user_role_enum",
+            native_enum=False,
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
+        default=UserRole.ADMIN,
         nullable=False,
     )
     avatar_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    # Relationships
-    cards: Mapped[List["Card"]] = relationship(
-        "Card",
-        back_populates="owner",
-        cascade="all, delete-orphan",
-    )
-    transactions: Mapped[List["Transaction"]] = relationship(
-        "Transaction",
-        back_populates="user",
-    )
-
     def __repr__(self) -> str:
-        return f"<User id={self.id} email={self.email} role={self.role}>"
-
+        return f"<User id={self.id} email={self.email} role={self.role.value}>"

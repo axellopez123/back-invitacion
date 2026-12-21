@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -17,7 +17,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    description="Sistema integral de gestión financiera compartida (pareja / hogar y finanzas personales).",
+    description=(
+        "Backend para invitación digital de boda: administración de familias e invitados, "
+        "asignación de boletos, confirmación de asistencia (RSVP) con selección de personas "
+        "y playlist colaborativa."
+    ),
     version="1.0.0",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     docs_url=f"{settings.API_V1_STR}/docs",
@@ -60,4 +64,3 @@ async def health_check():
 
 # Include API v1 Router
 app.include_router(api_router, prefix=settings.API_V1_STR)
-

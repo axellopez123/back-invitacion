@@ -19,9 +19,6 @@ aiosqlite>=0.20.0
 pyjwt>=2.8.0
 bcrypt>=4.1.2
 
-# File & Storage Utilities
-puremagic>=1.21
-
 # Testing & Dev
 pytest>=8.0.0
 pytest-asyncio>=0.23.0

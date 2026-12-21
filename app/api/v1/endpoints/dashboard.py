@@ -1,30 +1,21 @@
-from datetime import date
-from typing import Optional
 from fastapi import APIRouter
 
-from app.api.deps import SessionDep, CurrentUserDep
-from app.schemas.dashboard import DashboardResponse
+from app.api.deps import CurrentUserDep, SessionDep
+from app.schemas.dashboard import DashboardSummaryResponse
 from app.services.dashboard_service import dashboard_service
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard Financiero"])
+router = APIRouter(prefix="/dashboard", tags=["Resumen de Asistencia"])
 
 
-@router.get("", response_model=DashboardResponse)
-async def get_dashboard(
+@router.get("", response_model=DashboardSummaryResponse)
+@router.get("/summary", response_model=DashboardSummaryResponse)
+async def get_dashboard_summary(
     session: SessionDep,
     _current_user: CurrentUserDep,
-    reference_date: Optional[date] = None,
 ):
     """
-    Returns complete dashboard overview:
-    - Total spent vs budget limits.
-    - Upcoming payment due dates ordered by proximity.
-    - Expense breakdown per participant.
-    - Global totals.
+    Devuelve métricas en tiempo real de la boda:
+    total de familias, boletos asignados, personas confirmadas, declinadas, pendientes,
+    desglose por lado (novia/novio/ambos/amigos) y últimas confirmaciones recibidas.
     """
-    summary = await dashboard_service.get_dashboard_summary(
-        session=session,
-        reference_date=reference_date,
-    )
-    return summary
-
+    return await dashboard_service.get_summary(session=session)

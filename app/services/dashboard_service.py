@@ -1,146 +1,148 @@
-import uuid
-from datetime import date, datetime, timezone
-from decimal import Decimal
-from typing import Any, Dict, List, Optional
-from sqlalchemy import func, select
+from typing import Dict, List
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.card import Card
-from app.models.enums import CardType, TransactionType
-from app.models.transaction import Transaction
-from app.models.user import User
-from app.services.card_service import card_service
-from app.utils.currency import quantize_currency
-from app.utils.date_utils import calculate_billing_cycle
+from app.models.enums import FamilySide, RsvpStatus
+from app.models.family import Family
+from app.schemas.dashboard import (
+    DashboardSummaryResponse,
+    RecentRsvpItem,
+    SideBreakdownItem,
+)
 
 
 class DashboardService:
-    async def get_dashboard_summary(
-        self,
-        session: AsyncSession,
-        reference_date: Optional[date] = None,
-    ) -> Dict[str, Any]:
-        """
-        Consolidates complete dashboard metrics:
-        1. Cards summary (spent vs limits).
-        2. Upcoming payment due dates sorted by proximity.
-        3. Expense breakdown per participant (household member).
-        4. Global financial totals.
-        """
-        ref_date = reference_date or date.today()
+    """Computes live wedding invitation & attendance metrics."""
 
-        # 1. Fetch active cards
-        card_stmt = (
-            select(Card)
-            .where(Card.is_active.is_(True))
-            .options(selectinload(Card.owner))
-            .order_by(Card.alias.asc())
-        )
-        card_results = await session.execute(card_stmt)
-        cards = list(card_results.scalars().all())
+    async def get_summary(self, session: AsyncSession) -> DashboardSummaryResponse:
+        stmt = select(Family).options(selectinload(Family.members))
+        families = list((await session.execute(stmt)).scalars().all())
 
-        cards_summary = []
-        upcoming_payments = []
-        total_credit_spent = Decimal("0.00")
-        total_credit_limit = Decimal("0.00")
-        total_debit_balance = Decimal("0.00")
+        total_families = len(families)
+        families_confirmed = 0
+        families_partial = 0
+        families_declined = 0
+        families_pending = 0
+        families_sent = 0
+        families_opened = 0
 
-        for card in cards:
-            card_status = card_service.calculate_card_status(card, reference_date=ref_date)
-            cards_summary.append(card_status)
+        total_assigned_tickets = 0
+        total_confirmed_tickets = 0
+        total_declined_tickets = 0
+        total_pending_tickets = 0
 
-            if card.card_type == CardType.CREDIT:
-                total_credit_spent += card.spent_this_period
-                total_credit_limit += card.credit_limit
+        total_registered_members = 0
+        confirmed_children_count = 0
 
-                # If there's an amount to pay and cycle info exists, add to upcoming payments
-                if card.spent_this_period > Decimal("0.00") and card_status.get("billing_cycle"):
-                    cycle = card_status["billing_cycle"]
-                    upcoming_payments.append({
-                        "card_id": str(card.id),
-                        "alias": card.alias,
-                        "owner_name": card.owner.full_name if card.owner else "N/A",
-                        "amount_to_pay": str(card.spent_this_period),
-                        "payment_due_date": cycle["next_due_date"],
-                        "days_until_due": cycle["days_until_due"],
-                        "is_due_imminent": cycle["is_due_imminent"],
-                    })
-            elif card.card_type == CardType.DEBIT:
-                total_debit_balance += card.current_balance
-
-        # Sort upcoming payments chronologically (least days until due first)
-        upcoming_payments.sort(key=lambda p: p["days_until_due"])
-
-        # 2. Fetch users and calculate expense breakdown per member
-        user_stmt = select(User).where(User.is_active.is_(True)).order_by(User.full_name.asc())
-        user_results = await session.execute(user_stmt)
-        users = list(user_results.scalars().all())
-
-        # Start of current month as default period window
-        month_start = datetime(ref_date.year, ref_date.month, 1, tzinfo=timezone.utc)
-
-        participants_breakdown = []
-        total_period_expenses = Decimal("0.00")
-
-        for user in users:
-            # Query expenses by user in current period
-            tx_stmt = select(
-                func.coalesce(func.sum(Transaction.amount), 0)
-            ).where(
-                Transaction.user_id == user.id,
-                Transaction.type == TransactionType.EXPENSE,
-                Transaction.transaction_date >= month_start,
-            )
-            res = await session.execute(tx_stmt)
-            user_spent = quantize_currency(Decimal(str(res.scalar() or 0)))
-
-            # Shared expenses portion
-            tx_shared_stmt = select(
-                func.coalesce(func.sum(Transaction.amount), 0)
-            ).where(
-                Transaction.user_id == user.id,
-                Transaction.type == TransactionType.EXPENSE,
-                Transaction.is_shared.is_(True),
-                Transaction.transaction_date >= month_start,
-            )
-            shared_res = await session.execute(tx_shared_stmt)
-            shared_spent = quantize_currency(Decimal(str(shared_res.scalar() or 0)))
-
-            total_period_expenses += user_spent
-
-            participants_breakdown.append({
-                "user_id": str(user.id),
-                "full_name": user.full_name,
-                "role": user.role.value,
-                "total_spent": str(user_spent),
-                "shared_spent": str(shared_spent),
-                "personal_spent": str(quantize_currency(user_spent - shared_spent)),
-            })
-
-        # Add percentage of total expenses to participant breakdown
-        for p in participants_breakdown:
-            spent = Decimal(p["total_spent"])
-            pct = (
-                quantize_currency((spent / total_period_expenses) * Decimal("100.00"))
-                if total_period_expenses > Decimal("0.00")
-                else Decimal("0.00")
-            )
-            p["percentage_of_total"] = float(pct)
-
-        return {
-            "period_month": f"{ref_date.year}-{ref_date.month:02d}",
-            "totals": {
-                "total_credit_spent": str(quantize_currency(total_credit_spent)),
-                "total_credit_limit": str(quantize_currency(total_credit_limit)),
-                "total_debit_balance": str(quantize_currency(total_debit_balance)),
-                "total_period_expenses": str(quantize_currency(total_period_expenses)),
-            },
-            "upcoming_payments": upcoming_payments,
-            "participants_breakdown": participants_breakdown,
-            "cards_summary": cards_summary,
+        side_acc: Dict[FamilySide, dict] = {
+            side: {
+                "total_families": 0,
+                "responded_families": 0,
+                "assigned_tickets": 0,
+                "confirmed_tickets": 0,
+            }
+            for side in FamilySide
         }
+
+        responded_families_list: List[Family] = []
+
+        for f in families:
+            total_assigned_tickets += f.assigned_tickets
+            total_confirmed_tickets += f.confirmed_tickets
+            total_registered_members += len(f.members)
+
+            if f.invitation_sent:
+                families_sent += 1
+            if f.invitation_opened_at is not None:
+                families_opened += 1
+
+            bucket = side_acc[f.side]
+            bucket["total_families"] += 1
+            bucket["assigned_tickets"] += f.assigned_tickets
+            bucket["confirmed_tickets"] += f.confirmed_tickets
+
+            if f.rsvp_status == RsvpStatus.CONFIRMED:
+                families_confirmed += 1
+                bucket["responded_families"] += 1
+                responded_families_list.append(f)
+            elif f.rsvp_status == RsvpStatus.PARTIAL:
+                families_partial += 1
+                total_declined_tickets += f.assigned_tickets - f.confirmed_tickets
+                bucket["responded_families"] += 1
+                responded_families_list.append(f)
+            elif f.rsvp_status == RsvpStatus.DECLINED:
+                families_declined += 1
+                total_declined_tickets += f.assigned_tickets
+                bucket["responded_families"] += 1
+                responded_families_list.append(f)
+            else:
+                families_pending += 1
+                total_pending_tickets += f.assigned_tickets
+
+            for member in f.members:
+                if member.is_child and member.is_attending is True:
+                    confirmed_children_count += 1
+
+        responded_count = families_confirmed + families_partial + families_declined
+        attendance_rate = (
+            round((total_confirmed_tickets / total_assigned_tickets) * 100, 2)
+            if total_assigned_tickets > 0
+            else 0.0
+        )
+        response_rate = (
+            round((responded_count / total_families) * 100, 2)
+            if total_families > 0
+            else 0.0
+        )
+
+        breakdown_by_side = [
+            SideBreakdownItem(
+                side=side,
+                total_families=data["total_families"],
+                responded_families=data["responded_families"],
+                assigned_tickets=data["assigned_tickets"],
+                confirmed_tickets=data["confirmed_tickets"],
+            )
+            for side, data in side_acc.items()
+            if data["total_families"] > 0
+        ]
+
+        responded_with_ts = [f for f in responded_families_list if f.rsvp_responded_at is not None]
+        responded_with_ts.sort(key=lambda x: x.rsvp_responded_at, reverse=True)
+        recent_rsvps = [
+            RecentRsvpItem(
+                family_id=f.id,
+                slug=f.slug,
+                family_name=f.family_name,
+                assigned_tickets=f.assigned_tickets,
+                confirmed_tickets=f.confirmed_tickets,
+                rsvp_status=f.rsvp_status,
+                rsvp_note=f.rsvp_note,
+                rsvp_responded_at=f.rsvp_responded_at,
+            )
+            for f in responded_with_ts[:10]
+        ]
+
+        return DashboardSummaryResponse(
+            total_families=total_families,
+            families_confirmed=families_confirmed,
+            families_partial=families_partial,
+            families_declined=families_declined,
+            families_pending=families_pending,
+            families_sent=families_sent,
+            families_opened=families_opened,
+            total_assigned_tickets=total_assigned_tickets,
+            total_confirmed_tickets=total_confirmed_tickets,
+            total_declined_tickets=total_declined_tickets,
+            total_pending_tickets=total_pending_tickets,
+            total_registered_members=total_registered_members,
+            confirmed_children_count=confirmed_children_count,
+            attendance_rate_percent=attendance_rate,
+            response_rate_percent=response_rate,
+            breakdown_by_side=breakdown_by_side,
+            recent_rsvps=recent_rsvps,
+        )
 
 
 dashboard_service = DashboardService()
-

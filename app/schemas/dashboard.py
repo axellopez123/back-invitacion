@@ -1,38 +1,49 @@
-from typing import Any, Dict, List, Optional
+import uuid
+from datetime import datetime
+from typing import List, Optional
 from pydantic import BaseModel
 
-
-class UpcomingPaymentItem(BaseModel):
-    card_id: str
-    alias: str
-    owner_name: str
-    amount_to_pay: str
-    payment_due_date: str
-    days_until_due: int
-    is_due_imminent: bool
+from app.models.enums import FamilySide, RsvpStatus
 
 
-class ParticipantBreakdownItem(BaseModel):
-    user_id: str
-    full_name: str
-    role: str
-    total_spent: str
-    shared_spent: str
-    personal_spent: str
-    percentage_of_total: float
+class SideBreakdownItem(BaseModel):
+    side: FamilySide
+    total_families: int
+    responded_families: int
+    assigned_tickets: int
+    confirmed_tickets: int
 
 
-class DashboardTotals(BaseModel):
-    total_credit_spent: str
-    total_credit_limit: str
-    total_debit_balance: str
-    total_period_expenses: str
+class RecentRsvpItem(BaseModel):
+    family_id: uuid.UUID
+    slug: str
+    family_name: str
+    assigned_tickets: int
+    confirmed_tickets: int
+    rsvp_status: RsvpStatus
+    rsvp_note: Optional[str]
+    rsvp_responded_at: datetime
 
 
-class DashboardResponse(BaseModel):
-    period_month: str
-    totals: DashboardTotals
-    upcoming_payments: List[UpcomingPaymentItem]
-    participants_breakdown: List[ParticipantBreakdownItem]
-    cards_summary: List[Dict[str, Any]]
+class DashboardSummaryResponse(BaseModel):
+    total_families: int
+    families_confirmed: int
+    families_partial: int
+    families_declined: int
+    families_pending: int
+    families_sent: int
+    families_opened: int
 
+    total_assigned_tickets: int
+    total_confirmed_tickets: int
+    total_declined_tickets: int
+    total_pending_tickets: int
+
+    total_registered_members: int
+    confirmed_children_count: int
+
+    attendance_rate_percent: float
+    response_rate_percent: float
+
+    breakdown_by_side: List[SideBreakdownItem]
+    recent_rsvps: List[RecentRsvpItem]

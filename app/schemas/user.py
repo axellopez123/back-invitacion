@@ -9,7 +9,7 @@ from app.models.enums import UserRole
 class UserBase(BaseModel):
     email: EmailStr
     full_name: str = Field(..., min_length=2, max_length=100)
-    role: UserRole = UserRole.MEMBER
+    role: UserRole = UserRole.ADMIN
     avatar_url: Optional[str] = None
 
 
@@ -22,6 +22,7 @@ class UserUpdate(BaseModel):
     role: Optional[UserRole] = None
     avatar_url: Optional[str] = None
     password: Optional[str] = Field(None, min_length=6, max_length=100)
+    is_active: Optional[bool] = None
 
 
 class UserResponse(UserBase):
@@ -39,4 +40,3 @@ class Token(BaseModel):
 
 class TokenPayload(BaseModel):
     sub: Optional[str] = None
-

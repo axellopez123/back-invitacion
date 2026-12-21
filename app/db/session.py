@@ -1,4 +1,5 @@
 from typing import AsyncGenerator
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from app.core.config import settings
 
@@ -9,6 +10,16 @@ engine = create_async_engine(
     future=True,
     pool_pre_ping=True,
 )
+
+
+# Ensure SQLite enforces foreign key constraints (CASCADE, SET NULL, etc.)
+if settings.DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine.sync_engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
 
 # Create session factory
 AsyncSessionLocal = async_sessionmaker(
@@ -31,4 +42,3 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
-
