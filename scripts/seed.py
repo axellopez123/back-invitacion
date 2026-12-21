@@ -10,7 +10,8 @@ Uso:
 """
 
 import asyncio
-from sqlalchemy import select
+import os
+from sqlalchemy import func, select
 
 from app.core.config import settings
 from app.core.security import get_password_hash
@@ -153,13 +154,10 @@ async def seed() -> None:
             await conn.run_sync(Base.metadata.create_all)
 
     async with AsyncSessionLocal() as session:
-        # 1. Seed default admin if not present
-        admin_email = settings.ADMIN_EMAIL.lower().strip()
-        existing_admin = (
-            await session.execute(select(User).where(User.email == admin_email))
-        ).scalar_one_or_none()
-
-        if not existing_admin:
+        # 1. Seed default admin ONLY if there are no users yet in the database
+        total_users = (await session.execute(select(func.count(User.id)))).scalar_one()
+        if total_users == 0:
+            admin_email = settings.ADMIN_EMAIL.lower().strip()
             admin = User(
                 email=admin_email,
                 hashed_password=get_password_hash(settings.ADMIN_PASSWORD),
@@ -168,24 +166,24 @@ async def seed() -> None:
                 is_active=True,
             )
             session.add(admin)
-            print(f"[seed] Administrador creado: {admin_email}")
+            print(f"[seed] Administrador inicial creado: {admin_email}")
         else:
-            print(f"[seed] Administrador ya existe: {admin_email}")
+            print(f"[seed] Ya existen {total_users} administrador(es); omitiendo admin inicial.")
 
-        # 2. Seed initial families idempotently
+        # 2. Seed initial sample families ONLY when the families table is completely empty
+        seed_samples = os.getenv("SEED_SAMPLE_FAMILIES", "true").lower() not in ("0", "false", "no")
+        total_families = (await session.execute(select(func.count(Family.id)))).scalar_one()
         created_count = 0
-        for item in INITIAL_FAMILIES:
-            existing_family = (
-                await session.execute(select(Family).where(Family.slug == item["slug"]))
-            ).scalar_one_or_none()
-            if existing_family:
-                continue
-            await family_service.create_family(session, FamilyCreate(**item))
-            created_count += 1
+        if seed_samples and total_families == 0:
+            for item in INITIAL_FAMILIES:
+                await family_service.create_family(session, FamilyCreate(**item))
+                created_count += 1
+            print(f"[seed] Familias iniciales creadas: {created_count}")
+        else:
+            print(f"[seed] Familias existentes en BD: {total_families}; omitiendo carga inicial.")
 
         await settings_service.get_or_create_settings(session)
         await session.commit()
-        print(f"[seed] Familias nuevas creadas: {created_count} (total catálogo inicial: {len(INITIAL_FAMILIES)})")
         print("[seed] Configuración de invitación verificada.")
 
     await engine.dispose()

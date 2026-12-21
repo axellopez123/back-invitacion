@@ -186,7 +186,7 @@ DEFAULT_WEDDING_CONFIG: Dict[str, Any] = {
         ),
         "shortNote": "Evento exclusivo para adultos",
     },
-    "siteUrl": "http://localhost:4321",
+    "siteUrl": "https://aleyaxel.life",
 }
 
 

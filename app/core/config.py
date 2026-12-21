@@ -28,14 +28,14 @@ class Settings(BaseSettings):
     CUSTOM_DATABASE_URL: Optional[str] = Field(None, alias="DATABASE_URL")
     USE_SQLITE_DEV: bool = False
 
-    POSTGRES_SERVER: str = "localhost"
+    POSTGRES_SERVER: str = "db"
     POSTGRES_PORT: int = 5432
-    POSTGRES_USER: str = "postgres"
+    POSTGRES_USER: str = "master"
     POSTGRES_PASSWORD: str = "postgres"
-    POSTGRES_DB: str = "invitacion_boda_db"
+    POSTGRES_DB: str = "invitacion"
 
-    # Frontend URL for shareable family links (/invitado/<slug>)
-    FRONTEND_BASE_URL: str = "http://localhost:4321"
+    # Frontend URL for shareable family links (/invitacion?familia=<slug>)
+    FRONTEND_BASE_URL: str = "https://aleyaxel.life"
 
     # Fecha límite para confirmar asistencia pública (3 de enero de 2027)
     RSVP_DEADLINE: Optional[datetime] = datetime.fromisoformat("2027-01-03T23:59:59-06:00")
@@ -68,6 +68,12 @@ class Settings(BaseSettings):
 
     # CORS Allowed Origins
     CORS_ORIGINS: List[str] = [
+        "https://aleyaxel.life",
+        "http://aleyaxel.life",
+        "https://www.aleyaxel.life",
+        "http://www.aleyaxel.life",
+        "https://api.aleyaxel.life",
+        "http://api.aleyaxel.life",
         "http://localhost:4321",
         "http://127.0.0.1:4321",
         "http://localhost:3000",
