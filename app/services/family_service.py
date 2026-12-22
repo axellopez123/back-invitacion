@@ -218,18 +218,37 @@ class FamilyService:
             family.internal_notes = data.internal_notes.strip() or None
 
         if data.members is not None:
+            # Preserve existing member attendance/dietary state when matching by name
+            existing_by_name = {
+                m.full_name.strip().lower(): {
+                    "is_attending": m.is_attending,
+                    "is_child": m.is_child,
+                    "dietary_restrictions": m.dietary_restrictions,
+                }
+                for m in family.members
+            }
             family.members.clear()
             await session.flush()
             for idx, member_in in enumerate(data.members):
+                clean_name = member_in.full_name.strip()
+                prev = existing_by_name.get(clean_name.lower())
                 family.members.append(
                     FamilyMember(
-                        full_name=member_in.full_name.strip(),
-                        is_child=member_in.is_child,
-                        is_attending=member_in.is_attending,
+                        full_name=clean_name,
+                        is_child=(
+                            member_in.is_child
+                            if member_in.is_child
+                            else (prev["is_child"] if prev else False)
+                        ),
+                        is_attending=(
+                            member_in.is_attending
+                            if member_in.is_attending is not None
+                            else (prev["is_attending"] if prev else None)
+                        ),
                         dietary_restrictions=(
                             member_in.dietary_restrictions.strip()
                             if member_in.dietary_restrictions
-                            else None
+                            else (prev["dietary_restrictions"] if prev else None)
                         ),
                         display_order=(
                             member_in.display_order if member_in.display_order is not None else idx

@@ -173,14 +173,21 @@ class FamilyResponse(BaseModel):
 
 
 class PublicFamilySummary(BaseModel):
-    """Lightweight directory entry for the public family selector."""
+    """Lightweight directory entry for the public family selector & shareable links."""
 
     slug: str
     family_name: str
     assigned_tickets: int
+    confirmed_tickets: int
     rsvp_status: RsvpStatus
+    members: List[PublicFamilyMemberResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def member_names(self) -> List[str]:
+        return [m.full_name for m in self.members]
 
 
 class PublicInvitationResponse(BaseModel):

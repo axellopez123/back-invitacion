@@ -170,17 +170,17 @@ async def seed() -> None:
         else:
             print(f"[seed] Ya existen {total_users} administrador(es); omitiendo admin inicial.")
 
-        # 2. Seed initial sample families ONLY when the families table is completely empty
-        seed_samples = os.getenv("SEED_SAMPLE_FAMILIES", "true").lower() not in ("0", "false", "no")
+        # 2. Seed initial sample families ONLY when explicitly enabled (SEED_SAMPLE_FAMILIES=true) and table is empty
+        seed_samples = os.getenv("SEED_SAMPLE_FAMILIES", "false").lower() in ("1", "true", "yes")
         total_families = (await session.execute(select(func.count(Family.id)))).scalar_one()
         created_count = 0
         if seed_samples and total_families == 0:
             for item in INITIAL_FAMILIES:
                 await family_service.create_family(session, FamilyCreate(**item))
                 created_count += 1
-            print(f"[seed] Familias iniciales creadas: {created_count}")
+            print(f"[seed] Familias de ejemplo creadas: {created_count}")
         else:
-            print(f"[seed] Familias existentes en BD: {total_families}; omitiendo carga inicial.")
+            print(f"[seed] Familias reales en BD: {total_families} (sin carga de ejemplos).")
 
         await settings_service.get_or_create_settings(session)
         await session.commit()

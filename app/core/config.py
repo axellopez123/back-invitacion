@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
     # Media storage (canción de fondo y recursos subidos por el admin)
     MEDIA_DIR: str = "storage/media"
-    MAX_AUDIO_UPLOAD_MB: int = 20
+    MAX_AUDIO_UPLOAD_MB: int = 30
 
     # Initial admin seed credentials (used only by scripts/seed.py)
     ADMIN_EMAIL: str = "novios@invitacion.com"
