@@ -17,6 +17,8 @@ from app.schemas.wedding_settings import get_default_wedding_config
 
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".m4a", ".ogg", ".wav", ".aac", ".webm"}
 ALLOWED_AUDIO_MIME_PREFIXES = ("audio/", "application/octet-stream", "video/mp4")
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024
 SAFE_FILENAME_RE = re.compile(r"^[a-zA-Z0-9._-]+$")
 
 
@@ -44,6 +46,10 @@ class SettingsService:
     @property
     def audio_dir(self) -> Path:
         return self.media_dir / "audio"
+
+    @property
+    def images_dir(self) -> Path:
+        return self.media_dir / "images"
 
     async def get_or_create_settings(self, session: AsyncSession) -> WeddingSettings:
         stmt = select(WeddingSettings).where(WeddingSettings.singleton_key == "default")
@@ -191,6 +197,47 @@ class SettingsService:
         if not str(file_path).startswith(str(self.audio_dir.resolve())) or not file_path.is_file():
             raise EntityNotFoundException("Archivo de audio", filename)
         return file_path
+
+    async def upload_image(self, file: UploadFile) -> Dict[str, str]:
+        original_name = (file.filename or "foto.jpg").strip()
+        ext = Path(original_name).suffix.lower()
+        if ext not in ALLOWED_IMAGE_EXTENSIONS:
+            raise BusinessRuleViolationException(
+                f"Formato de imagen no soportado ('{ext or 'sin extensión'}'). Usa JPG, PNG o WEBP."
+            )
+
+        contents = await file.read()
+        if not contents:
+            raise BusinessRuleViolationException("El archivo de imagen está vacío.")
+        if len(contents) > MAX_IMAGE_UPLOAD_BYTES:
+            raise BusinessRuleViolationException("La imagen excede el límite máximo de 10 MB.")
+
+        self.images_dir.mkdir(parents=True, exist_ok=True)
+        unique_name = f"wedding-img-{uuid.uuid4().hex[:12]}{ext}"
+        dest_path = self.images_dir / unique_name
+        dest_path.write_bytes(contents)
+
+        return {
+            "filename": unique_name,
+            "url": f"{settings.API_V1_STR}/settings/image/file/{unique_name}",
+        }
+
+    def resolve_image_file(self, filename: str) -> Path:
+        if not SAFE_FILENAME_RE.match(filename):
+            raise EntityNotFoundException("Imagen", filename)
+        file_path = (self.images_dir / filename).resolve()
+        if not str(file_path).startswith(str(self.images_dir.resolve())) or not file_path.is_file():
+            raise EntityNotFoundException("Imagen", filename)
+        return file_path
+
+    async def is_manual_rsvp_open(self, session: AsyncSession) -> bool:
+        stmt = select(WeddingSettings).where(WeddingSettings.singleton_key == "default")
+        record = (await session.execute(stmt)).scalar_one_or_none()
+        if record and isinstance(record.config_data, dict):
+            val = record.config_data.get("rsvp", {}).get("allowOnlineRsvp")
+            if isinstance(val, bool):
+                return val
+        return True
 
     async def get_effective_rsvp_deadline(self, session: AsyncSession) -> Optional[datetime]:
         stmt = select(WeddingSettings).where(WeddingSettings.singleton_key == "default")

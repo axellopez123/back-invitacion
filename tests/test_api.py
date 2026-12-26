@@ -350,3 +350,29 @@ async def test_full_wedding_rsvp_and_admin_workflow(client: AsyncClient):
     assert del_music.status_code == 200
     assert del_music.json()["config"]["music"]["isCustomUploaded"] is False
 
+    # Admin uploads custom image (for cover/venue/gallery) and fetches it publicly
+    fake_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRfake-png"
+    img_up = await client.post(
+        "/api/v1/settings/image/upload",
+        headers=headers,
+        files={"file": ("pareja.png", io.BytesIO(fake_png), "image/png")},
+    )
+    assert img_up.status_code == 200
+    img_url = img_up.json()["url"]
+    img_get = await client.get(img_url)
+    assert img_get.status_code == 200
+    assert img_get.content == fake_png
+
+    # Admin manually closes online RSVP -> public RSVP rejected with 422
+    close_rsvp = await client.patch(
+        "/api/v1/settings",
+        headers=headers,
+        json={"config": {"rsvp": {"allowOnlineRsvp": False}}},
+    )
+    assert close_rsvp.status_code == 200
+    blocked_rsvp = await client.post(
+        "/api/v1/invitations/familia-perez/rsvp",
+        json={"confirmed_tickets": 2},
+    )
+    assert blocked_rsvp.status_code == 422
+

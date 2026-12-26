@@ -62,7 +62,78 @@ DEFAULT_WEDDING_CONFIG: Dict[str, Any] = {
         "whatsappNumber": "5215512345678",
         "deadline": "3 de Enero de 2027",
         "deadlineIso": "2027-01-03T23:59:59-06:00",
+        "allowOnlineRsvp": True,
+        "showPublicDirectory": True,
+        "closedMessage": (
+            "La fecha límite para confirmar en línea ha finalizado. "
+            "Por favor contáctanos directamente por WhatsApp."
+        ),
+        "whatsappInviteMessage": (
+            "💍✨ ¡Hola {familia}! Con todo nuestro cariño les compartimos su invitación "
+            "personalizada para la boda de {novios}.\n\n"
+            "Hemos reservado {boletos_texto} para ustedes. Por favor confirmen cuántas "
+            "personas asistirán antes del {fecha_limite} aquí:\n{url}"
+        ),
+        "whatsappConfirmMessage": (
+            "¡Hola {novios}! Somos {familia}. Confirmamos nuestra asistencia con {personas}.{nota}"
+        ),
+        "whatsappDeclineMessage": (
+            "Hola {novios}, somos {familia}. Lamentablemente en esta ocasión no podremos "
+            "acompañarlos, les deseamos toda la felicidad.{nota}"
+        ),
+        "whatsappSongMessage": (
+            '🎶 ¡Hola {novios}! Soy {invitado} y sugiero esta canción para la playlist '
+            'de la boda: "{cancion}"{artista}. ¡Nos va a hacer pararnos a bailar!'
+        ),
     },
+    "invitationCard": {
+        "blessingText": "Con la bendición de Dios y el amor de nuestros padres",
+        "greetingTitle": "Querida Familia y Amigos",
+        "defaultMessage": (
+            "Acompáñennos en una velada inolvidable llena de amor, alegría y recuerdos "
+            "eternos al comenzar nuestro para siempre."
+        ),
+        "footerMessage": "¡Gracias por ser parte de nuestra historia!",
+    },
+    "sections": {
+        "showCountdown": True,
+        "showTimeline": True,
+        "showGallery": True,
+        "showLocation": True,
+        "showGifts": True,
+        "showDressCode": True,
+        "showMusicPlayer": True,
+    },
+    "gallery": [
+        {
+            "src": "/images/gallery-1.jpg",
+            "alt": "Alejandra & Axel besándose frente al Ángel de la Independencia",
+            "caption": "Un beso que detuvo el tiempo",
+            "aspect": "arch",
+            "parallaxSpeed": -22,
+        },
+        {
+            "src": "/images/gallery-2.jpg",
+            "alt": "Manos entrelazadas de Alejandra & Axel con el anillo de compromiso",
+            "caption": "El instante en que dijimos sí",
+            "aspect": "portrait",
+            "parallaxSpeed": 28,
+        },
+        {
+            "src": "/images/gallery-3.jpg",
+            "alt": "Alejandra & Axel sonriendo juntos bajo las luces de la ciudad",
+            "caption": "Noches inolvidables siempre de tu mano",
+            "aspect": "portrait",
+            "parallaxSpeed": -18,
+        },
+        {
+            "src": "/images/gallery-4.jpg",
+            "alt": "Alejandra & Axel mirándose con una sonrisa frente al Ángel",
+            "caption": "Miradas que prometen un para siempre",
+            "aspect": "arch",
+            "parallaxSpeed": 24,
+        },
+    ],
     "music": {
         "src": "/audio/a-sky-full-of-stars.mp3",
         "title": "A Sky Full of Stars",
@@ -70,6 +141,16 @@ DEFAULT_WEDDING_CONFIG: Dict[str, Any] = {
         "isCustomUploaded": False,
     },
     "playlist": {
+        "enabled": True,
+        "allowSuggestions": True,
+        "showSpotifyButton": True,
+        "badge": "¡A Bailar Toda la Noche!",
+        "title": "Playlist Colaborativa",
+        "subtitle": (
+            "¿Qué canción no puede faltar para hacerte parar a bailar? "
+            "Búscala o agrégala a nuestra fiesta."
+        ),
+        "queueTitle": "Canciones en la pista",
         "spotifyPlaylistUrl": "https://open.spotify.com/",
         "starterSongs": [
             {

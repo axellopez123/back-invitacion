@@ -101,6 +101,27 @@ async def stream_wedding_music(filename: str):
     )
 
 
+@router.post("/image/upload")
+async def upload_wedding_image(
+    _current_user: CurrentUserDep,
+    file: UploadFile = File(..., description="Imagen JPG, PNG o WEBP (máx. 10 MB)"),
+):
+    """Sube una imagen (portada, salón o galería) y devuelve su URL pública."""
+    return await settings_service.upload_image(file=file)
+
+
+@router.api_route("/image/file/{filename}", methods=["GET", "HEAD"])
+async def serve_wedding_image(filename: str):
+    """Sirve una imagen subida por el administrador."""
+    file_path = settings_service.resolve_image_file(filename)
+    guessed, _ = mimetypes.guess_type(str(file_path))
+    return FileResponse(
+        path=file_path,
+        media_type=guessed or "image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @router.post("/reset", response_model=WeddingSettingsResponse)
 async def reset_wedding_settings(
     session: SessionDep,

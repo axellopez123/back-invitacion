@@ -463,6 +463,11 @@ class FamilyService:
         slug: str,
         rsvp_in: RsvpConfirmRequest,
     ) -> Family:
+        if not await settings_service.is_manual_rsvp_open(session):
+            raise BusinessRuleViolationException(
+                "Las confirmaciones en línea están cerradas temporalmente. "
+                "Por favor comunícate directamente con los novios."
+            )
         deadline = await settings_service.get_effective_rsvp_deadline(session)
         if deadline is not None and utc_now() > deadline:
             raise BusinessRuleViolationException(
